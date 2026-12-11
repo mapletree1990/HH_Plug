@@ -1,6 +1,6 @@
 /*!
  * Transport pricing: Load & tip details for HireHop
- * Version 0.3.4 (our depot and the job delivery address come from HireHop)
+ * Version 0.3.5 (estimated cost and estimated charge)
  *
  * Adds a "Load & tip details" section to the Edit labour item popup on a job's
  * supplying list, prices the journey from the haulier's rate sheet
@@ -559,7 +559,7 @@
       }
       var parts = $.map(r.lines, function (l) { return esc(l.label) + " " + money(l.value); });
       t.lines.html(parts.join(" + "));
-      t.total.text("Haulier cost " + money(r.cost) + "  →  client price " + money(r.client) +
+      t.total.text("Estimated cost " + money(r.cost) + "  →  Estimated charge " + money(r.client) +
         " (+" + Math.round(CFG.markup * 100) + "%)");
       t.apply.prop("disabled", !!this.unit_price.prop("disabled")).text("Use " + money(r.client) + " as the price");
       this._tpx_price_check();
