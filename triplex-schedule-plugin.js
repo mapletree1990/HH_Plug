@@ -1,6 +1,6 @@
 /*!
  * Crew and transport schedule for HireHop
- * Version 0.5.2 (the matrix, the rates grid, and writing the lines to a job's supplying list)
+ * Version 0.5.3 (the matrix, the rates grid, and writing the lines to a job's supplying list)
  *
  * Adds a "Logistics Schedule" button beside New / Edit / Delete / Refresh / Menu on a HireHop
  * job page. The plan is days down the side and the crew and vehicles needed across
@@ -27,7 +27,7 @@
 
   // ------------------------------------------------------------------ SETTINGS
   var CFG = {
-    version: "0.5.2",
+    version: "0.5.3",
     // Where a plan is kept. "browser" = this browser only (safe: HireHop is never
     // written to). "hirehop" = one custom field on the project or job. A browser
     // that has passed the storage check (Checks button) uses "hirehop" by itself.
@@ -934,7 +934,7 @@
       '<button type="button" data-act="add">+ Crew or vehicle</button><button type="button" data-act="dates">Name and dates</button>' +
       '<button type="button" data-act="delTrack">Remove this schedule</button></div>';
 
-    var h = '<table class="tpxs-m"><thead><tr><th rowspan="2">Day</th><th rowspan="2">Type</th><th rowspan="2">Venue</th><th rowspan="2">Note</th>' +
+    var h = '<table class="tpxs-m"><thead><tr><th rowspan="2">Day</th><th rowspan="2">Type</th><th rowspan="2" class="tpxs-wide">Venue</th><th rowspan="2" class="tpxs-wide">Note</th>' +
       (crew.length ? '<th class="tpxs-grp" colspan="' + crew.length + '">Crew</th>' : "") +
       (veh.length ? '<th class="tpxs-grp" colspan="' + veh.length + '">Transport</th>' : "") + '<th rowspan="2">That day</th></tr><tr>' +
       cols.map(function (c) {
@@ -948,7 +948,7 @@
         return '<td class="tpxs-c' + (v ? " tpxs-" + (isCrew ? crewTone(day.t) : "v-" + v) : "") + '" data-c="' + c.id + '">' + (v ? (isCrew ? "On" : valueShort(v)) : "") + "</td>";
       }).join("");
       h += '<tr data-d="' + d + '"' + (isWeekend(d) ? ' class="tpxs-we"' : "") + '><td class="tpxs-day">' + dayLabel(d) + "</td><td>" + typeSelect(day.t, 'data-f="t"') +
-        '</td><td><input type="text" data-f="venue" maxlength="80" value="' + esc(day.venue) + '"></td><td><input type="text" data-f="note" maxlength="120" value="' + esc(day.note) + '"></td>' +
+        '</td><td class="tpxs-wide"><input type="text" data-f="venue" maxlength="80" value="' + esc(day.venue) + '"></td><td class="tpxs-wide"><input type="text" data-f="note" maxlength="120" value="' + esc(day.note) + '"></td>' +
         cells + '<td class="tpxs-dim tpxs-sum">' + (heads ? heads + " crew" : "") + (heads && trucks ? " · " : "") + (trucks ? plural(trucks, "vehicle", "vehicles") : "") + "</td></tr>";
     });
     function foot(label, fn) {
@@ -1402,15 +1402,17 @@
     ".tpxs-m thead th{background:#f2f2f2;position:sticky;top:0;z-index:2;vertical-align:bottom}",
     ".tpxs-m thead tr:nth-child(2) th{top:22px}",
     ".tpxs-m th.tpxs-grp{height:22px;text-align:center}",
-    ".tpxs-m th.tpxs-col{min-width:30px;padding:3px 1px;text-align:center}",
+    ".tpxs-m th.tpxs-col{width:34px;min-width:34px;padding:3px 1px;text-align:center}",
     ".tpxs-m th.tpxs-col div{height:190px;display:flex;justify-content:center}",
-    ".tpxs-m th.tpxs-col span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:normal}",
+    ".tpxs-m th.tpxs-col span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:normal;white-space:normal;max-height:190px;line-height:1.15;text-align:left;overflow:hidden}",
     ".tpxs button.tpxs-x{border:0;background:none;padding:0 3px;color:#999}.tpxs button.tpxs-x:hover{color:#b00;background:none}",
     ".tpxs-m td input[type=text]{border:1px solid transparent;background:transparent;width:150px;padding:2px 3px}",
+    // Venue and Note are wide enough to read a venue and town; the crew boxes stay next to them, not at the far edge.
+    ".tpxs-m td.tpxs-wide input[type=text]{width:300px}.tpxs-m td.tpxs-wide+td.tpxs-wide input[type=text]{width:230px}",
     ".tpxs-m td input[type=text]:hover,.tpxs-m td input[type=text]:focus{border-color:#bbb;background:#fff}",
     ".tpxs-m td select{border:1px solid transparent;background:transparent;padding:1px}",
     ".tpxs-m tr.tpxs-we td.tpxs-day{background:#f3f3f3}",
-    ".tpxs-m td.tpxs-c{width:30px;min-width:30px;height:24px;text-align:center;cursor:cell;user-select:none;font-size:11px}",
+    ".tpxs-m td.tpxs-c{width:34px;min-width:34px;height:24px;text-align:center;cursor:cell;user-select:none;font-size:11px}",
     ".tpxs-m td.tpxs-on{background:#cfe8cf;color:#1d5a1d}.tpxs-m td.tpxs-travel{background:#cfe0f5;color:#1d4a80}.tpxs-m td.tpxs-off{background:#e2e2e2;color:#555}",
     ".tpxs-m td.tpxs-v-on{background:#cfe8cf;color:#1d5a1d}.tpxs-m td.tpxs-v-load,.tpxs-m td.tpxs-v-tip{background:#cfe0f5;color:#1d4a80}",
     ".tpxs-m td.tpxs-v-drive{background:#fbe3b5;color:#7a4a00}.tpxs-m td.tpxs-v-held{background:#e2e2e2;color:#555}",
