@@ -1,6 +1,6 @@
 /*!
  * Transport pricing: Load & tip details for HireHop
- * Version 0.3.9 (empty date picker jumps to the job month every time)
+ * Version 0.3.10 (the suggested day is orange in the calendar)
  *
  * Adds a "Load & tip details" section to the Edit labour item popup on a job's
  * supplying list, prices the journey from the haulier's rate sheet
@@ -259,6 +259,8 @@
     ".tpx_lt .tpx_new_addr{cursor:pointer;}",
     ".tpx_lt .tpx_swap{cursor:pointer;}",
     ".tpx_lt .tpx_job_contact{cursor:pointer;}",
+    // The suggested day in this panel's calendars only (the calendar pop-up is shared with the rest of HireHop).
+    "#ui-datepicker-div.tpx_dp td.ui-datepicker-days-cell-over a{background:#f39c12 !important;border-color:#b9770e !important;color:#000 !important;font-weight:bold !important;}",
     ".tpx_lt .tpx_contact_fill{margin:-2px 0 0 90px;}",
     ".tpx_lt .tpx_addr_text{margin:-2px 0 8px 90px;color:#555;font-size:.9em;line-height:1.4;min-height:2.8em;}",
     ".tpx_lt .tpx_addr_wrap{margin:-2px 0 8px 90px;}",
@@ -382,13 +384,15 @@
             // The calendar only re-reads an empty box when it thinks the text changed, so it is told it did;
             // otherwise it opens on whatever month it showed last time.
             if (inst && !$.trim(input.value)) inst.lastVal = null;
+            if (inst && inst.dpDiv) inst.dpDiv.addClass("tpx_dp");
             var jd = $.extend({}, JOB, that.options.job_data || {}), day = function (v) {
               var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(v == null ? "" : v));
               return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
             };
             var start = (k === "tip" && day(t.side.load.date.val())) || day(jd.JOB_DATE) || day(jd.OUT_DATE);
             return start ? { defaultDate: start } : {};
-          } });
+          },
+          onClose: function (text, inst) { if (inst && inst.dpDiv) inst.dpDiv.removeClass("tpx_dp"); } });
       });
       t.manual = { ooh: false, hold: false };
       t.places = [];
