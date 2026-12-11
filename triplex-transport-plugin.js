@@ -1,6 +1,6 @@
 /*!
  * Transport pricing: Load & tip details for HireHop
- * Version 0.3.2 (swap load and tip button)
+ * Version 0.3.3 (our depot comes from HireHop)
  *
  * Adds a "Load & tip details" section to the Edit labour item popup on a job's
  * supplying list, prices the journey from the haulier's rate sheet
@@ -18,8 +18,6 @@
     markup: 0.30,                       // our markup on the haulier's cost
     mileRound: 0,                       // round the miles up to the next N before pricing; 0 = exact miles
     mileageRoundTo: 5,                  // the haulier keeps mileage jobs to a round figure: base + miles, rounded up to the next £5; 0 = exact
-    depotName: "Our depot: Triplex London",
-    depotAddress: "Unit 7, Nelson Trade Park, London, SW19 3BL",
     businessStart: "07:00",             // the haulier's business hours, Monday to Friday
     businessEnd: "18:00",
     field: "tpx_load_tip",              // custom field holding the saved details
@@ -133,7 +131,7 @@
     for (var i = 0; i < order.length; i++) if (vehicle(order[i]).match.test(title)) return order[i];
     return "";
   }
-  // "Unit 7, London, SW19 3BL" gives { outward: "SW19", full: "SW19 3BL" }.
+  // "Unit 1, London, EC1A 1BB" gives { outward: "EC1A", full: "EC1A 1BB" }.
   function postcode(address) {
     var a = String(address || "").toUpperCase();
     var m = a.match(/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/);
@@ -452,7 +450,8 @@
 
     // Addresses offered in the "Load from" and "Tip at" lists.
     _tpx_places: function () {
-      var jd = this.options.job_data || {}, list = [{ label: CFG.depotName, address: CFG.depotAddress }];
+      var jd = this.options.job_data || {}, list = [], dep = depotFor(jd);
+      if (dep) list.push({ label: "Our depot" + (dep.name ? ": " + dep.name : ""), address: dep.address, depot: true });
       var add = function (label, name, address) {
         address = $.trim(String(address == null ? "" : address).replace(/\s*[\r\n]+\s*/g, ", "));
         if (!address || /^\d+$/.test(address)) return;      // blank, or an address book ID
@@ -501,9 +500,12 @@
           var idx = "other";
           $.each(t.places, function (n, pl) { if (pl.address === s.addr) idx = String(n); });
           el.src.val(idx);
-        } else if (k === "load") { el.src.val("0"); el.addr.val(t.places[0].address); }
-        else if (t.places.length > 1) { el.src.val("1"); el.addr.val(t.places[1].address); }
-        else { el.src.val("other"); el.addr.val(""); }
+        } else {
+          // A new line loads at our depot and tips at the first job address; without one, the address is typed.
+          var hasDepot = t.places.length > 0 && t.places[0].depot, n = k === "load" ? (hasDepot ? 0 : -1) : (hasDepot ? 1 : 0);
+          if (n >= 0 && n < t.places.length) { el.src.val(String(n)); el.addr.val(t.places[n].address); }
+          else { el.src.val("other"); el.addr.val(""); }
+        }
         that._tpx_addr_view(k);
       });
       t.miles.val(d.miles > 0 ? d.miles : "");
@@ -658,11 +660,39 @@
     }
   };
 
+  // Our depot is read from HireHop's own depot list (Settings > Depots), once a page; this file holds no address.
+  var DEPOTS = null, depotsAsked = false;
+  function loadDepots() {
+    if (depotsAsked) return;
+    depotsAsked = true;
+    $.ajax({ url: "/modules/locations/list.php", data: { del: "false", rows: 200, page: 1 }, dataType: "json" }).done(function (r) {
+      var rows = (r && (r.rows || r.data)) || [], out = [];
+      if (!$.isArray(rows)) { log("depot list: not a list", r); return; }
+      $.each(rows, function (i, row) {
+        var d = row && row.data && typeof row.data === "object" ? row.data : {};
+        var address = $.trim(String(row.ADDRESS || d.ADDRESS || "").replace(/\s*[\r\n]+\s*/g, ", "));
+        if (address) out.push({ id: parseInt(row.ID || d.ID, 10), name: $.trim(String(row.DEPOT || d.DEPOT || row.NAME || d.NAME || "")), address: address });
+      });
+      DEPOTS = out;
+    }).fail(function (x) { log("depot list could not be read", x && x.status); });
+  }
+  // The job's depot, else the user's, else the only depot with an address.
+  function depotFor(jd) {
+    if (!DEPOTS || !DEPOTS.length) return null;
+    var u = root.user || {}, want = [jd.DEPOT_ID, jd.root_depot_id, u.root_depot_id, u.DEFAULT_DEPOT], found = null;
+    $.each(want, function (i, id) {
+      id = parseInt(id, 10);
+      if (!found && id) $.each(DEPOTS, function (n, d) { if (d.id === id) found = d; });
+    });
+    return found || (DEPOTS.length === 1 ? DEPOTS[0] : null);
+  }
+
   function install() {
     if (root.TPX_TRANSPORT.installed) return true;
     if (!$.custom || typeof $.custom.items === "undefined" || typeof root.user === "undefined") return false;
     $.widget("custom.items", $.custom.items, methods);
     root.TPX_TRANSPORT.installed = true;
+    loadDepots();
     return true;
   }
   if (!install()) $(function () { install(); });
