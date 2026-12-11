@@ -1,6 +1,6 @@
 /*!
  * Crew and transport schedule for HireHop
- * Version 0.5.3 (the matrix, the rates grid, and writing the lines to a job's supplying list)
+ * Version 0.5.4 (the matrix, the rates grid, and writing the lines to a job's supplying list)
  *
  * Adds a "Logistics Schedule" button beside New / Edit / Delete / Refresh / Menu on a HireHop
  * job page. The plan is days down the side and the crew and vehicles needed across
@@ -27,7 +27,7 @@
 
   // ------------------------------------------------------------------ SETTINGS
   var CFG = {
-    version: "0.5.3",
+    version: "0.5.4",
     // Where a plan is kept. "browser" = this browser only (safe: HireHop is never
     // written to). "hirehop" = one custom field on the project or job. A browser
     // that has passed the storage check (Checks button) uses "hirehop" by itself.
@@ -305,6 +305,13 @@
   }
   function nz(v) { return v === undefined || v === null || v === "" ? null : v; }
   function rateOf(plan, id) { for (var i = 0; i < plan.rates.length; i++) if (plan.rates[i].id === id) return plan.rates[i]; return null; }
+  // A schedule's crew columns as they are shown: by trade, then in the order they were added. Display only.
+  function crewInOrder(plan, t) {
+    return t.cols.map(function (c, i) { return { c: c, i: i, k: roleKey((rateOf(plan, c.rate) || {}).name) }; })
+      .filter(function (x) { return (rateOf(plan, x.c.rate) || {}).kind === "crew"; })
+      .sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i; })
+      .map(function (x) { return x.c; });
+  }
   function columnCount(plan) { return plan.tracks.reduce(function (n, t) { return n + t.cols.length; }, 0); }
 
   /** Give a schedule a new range of dates: days outside it go, with their boxes; new days are "other". */
@@ -324,6 +331,18 @@
     return { days: days, boxes: boxes };
   }
   /** Add `qty` columns for a rate row, numbered on from the ones the schedule has ("Audio Technician 3"). */
+  // Sorting text for a role, so the same trade sits together whatever its grade: crew chiefs first, then each
+  // trade by name with its grades in order (lead, senior, standard, junior).
+  // "Audio Senior RF Technician" and "Audio Standard RF Technician" both file under "audio rf technician".
+  var GRADES = [[/\b(chief|head|lead)\b/, 0], [/\bsenior\b/, 1], [/\b(standard|mid)\b/, 2], [/\b(junior|assistant|trainee)\b/, 3]];
+  function roleKey(name) {
+    var s = String(name == null ? "" : name).toLowerCase().replace(/\s+/g, " ").replace(/^ | $/g, ""), grade = 2, i;
+    for (i = 0; i < GRADES.length; i++) if (GRADES[i][0].test(s)) { grade = GRADES[i][1]; break; }
+    var trade = s.replace(/\b(chief|head|lead|senior|standard|mid|junior|assistant|trainee)\b/g, " ").replace(/\s+/g, " ").replace(/^ | $/g, "");
+    return (/\bchief\b/.test(s) ? "0" : "1") + "|" + trade + "|" + grade + "|" + s;
+  }
+  function byRole(a, b) { var x = roleKey(a), y = roleKey(b); return x < y ? -1 : x > y ? 1 : 0; }
+
   function addColumns(plan, track, rateId, qty) {
     var rate = rateOf(plan, rateId), n = track.cols.filter(function (c) { return c.rate === rateId; }).length;
     for (var i = 0; i < qty; i++) track.cols.push({ id: plan.nextId++, rate: rateId, label: rate.name + " " + (++n), cells: {} });
@@ -391,7 +410,7 @@
 
   var CALC = { rateTypeFor: rateTypeFor, positionCharge: positionCharge, rowsFor: rowsFor, diff: diff, dayRuns: dayRuns,
     dateRange: dateRange, addDays: addDays, setRange: setRange, rangeLoss: rangeLoss, addColumns: addColumns,
-    chargeView: chargeView, parseSchedule: parseSchedule, newPlan: newPlan, pack: pack, unpack: unpack, parseMoney: parseMoney, money: money };
+    chargeView: chargeView, roleKey: roleKey, byRole: byRole, parseSchedule: parseSchedule, newPlan: newPlan, pack: pack, unpack: unpack, parseMoney: parseMoney, money: money };
   if (typeof module !== "undefined" && module.exports) module.exports = CALC;
   if (typeof root.document === "undefined") return;       // under node: the calculations only
 
@@ -924,7 +943,7 @@
     if (!t) return viewEmpty();
     S.trackId = t.id;
     var dates = dateRange(t.start, t.end), view = chargeView(plan, t);
-    var crew = t.cols.filter(function (c) { return rateOf(plan, c.rate).kind === "crew"; });
+    var crew = crewInOrder(plan, t);
     var veh = t.cols.filter(function (c) { return rateOf(plan, c.rate).kind === "vehicle"; });
     var cols = crew.concat(veh), out = rowsFor(view.positions, view.cells, view.rates);
 
@@ -977,7 +996,7 @@
     var plan = S.plan, tracks = plan.tracks, first = "", last = "";
     tracks.forEach(function (t) { if (!first || t.start < first) first = t.start; if (!last || t.end > last) last = t.end; });
     function colsOf(t) {
-      return t.cols.filter(function (c) { return rateOf(plan, c.rate).kind === "crew"; }).concat(t.cols.filter(function (c) { return rateOf(plan, c.rate).kind !== "crew"; }));
+      return crewInOrder(plan, t).concat(t.cols.filter(function (c) { return rateOf(plan, c.rate).kind !== "crew"; }));
     }
     var h = '<table class="tpxs-m tpxs-ov"><thead><tr><th rowspan="2">Day</th>' + tracks.map(function (t) {
       return '<th class="tpxs-grp" colspan="' + (1 + t.cols.length) + '"><button type="button" class="tpxs-link" data-act="tab" data-id="' + t.id + '">' + esc(t.name) + "</button></th>";
@@ -1041,7 +1060,7 @@
     if (S.x) {
       if (!S.labourRead) return '<p class="tpxs-dim">Reading the labour list from HireHop…</p>';
       var items = S.labour.map(function (l) { return { l: l, kind: itemKind(l) }; })
-        .sort(function (a, b) { return a.kind !== b.kind ? (a.kind === "crew" ? -1 : 1) : (a.l.name < b.l.name ? -1 : 1); });
+        .sort(function (a, b) { return a.kind !== b.kind ? (a.kind === "crew" ? -1 : 1) : CALC.byRole(a.l.name, b.l.name); });
       if (!items.length) return "<p><b>HireHop's Labour management list came back empty.</b></p>";
       return '<p><input type="search" data-find placeholder="Find a role or vehicle" autocomplete="off"></p>' +
         '<table class="tpxs-lines tpxs-pick"><thead><tr><th>From Labour management</th><th>Category</th><th>Charged</th><th class="tpxs-n">Price</th><th class="tpxs-n">Travel day</th><th>How many</th></tr></thead><tbody>' +

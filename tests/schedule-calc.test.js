@@ -189,3 +189,10 @@ test("a short tour outline as it comes in an email: days joined by &, a run with
   const list = calc.parseSchedule("1, 2 and 4 May Leeds\n6 May & 8 May Hull", "2027-01-01").days.map((x) => x.date.slice(5) + " " + x.venue);
   assert.deepEqual(list, ["05-01 Leeds", "05-02 Leeds", "05-04 Leeds", "05-06 Hull", "05-08 Hull"]);
 });
+
+test("roles sort by trade, then grade, with crew chiefs first", () => {
+  const names = ["Audio Standard RF Technician", "Audio MON Console Operator", "Audio Senior PA System Technician", "Audio Senior RF Technician",
+    "Audio Crew Chief", "Audio Standard PA System Technician", "Audio FOH Console Operator"];
+  assert.deepEqual(names.slice().sort(calc.byRole), ["Audio Crew Chief", "Audio FOH Console Operator", "Audio MON Console Operator",
+    "Audio Senior PA System Technician", "Audio Standard PA System Technician", "Audio Senior RF Technician", "Audio Standard RF Technician"]);
+});
