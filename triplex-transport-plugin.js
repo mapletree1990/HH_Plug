@@ -1,6 +1,6 @@
 /*!
  * Transport pricing: Load & tip details for HireHop
- * Version 0.3.7 (date pickers open on the job dates)
+ * Version 0.3.8 (fill from job contact on its own line)
  *
  * Adds a "Load & tip details" section to the Edit labour item popup on a job's
  * supplying list, prices the journey from the haulier's rate sheet
@@ -259,6 +259,7 @@
     ".tpx_lt .tpx_new_addr{cursor:pointer;}",
     ".tpx_lt .tpx_swap{cursor:pointer;}",
     ".tpx_lt .tpx_job_contact{cursor:pointer;}",
+    ".tpx_lt .tpx_contact_fill{margin:-2px 0 0 90px;}",
     ".tpx_lt .tpx_addr_text{margin:-2px 0 8px 90px;color:#555;font-size:.9em;line-height:1.4;min-height:2.8em;}",
     ".tpx_lt .tpx_addr_wrap{margin:-2px 0 8px 90px;}",
     ".tpx_lt .tpx_addr_wrap input{width:100%;}",
@@ -292,8 +293,8 @@
       field(where, '<select class="tpx_src"></select><button type="button" class="tpx_new_addr">+ New</button>') +
       '<div class="tpx_addr_text"></div>' +
       '<div class="tpx_addr_wrap" style="display:none"><input type="text" class="tpx_addr" maxlength="200" placeholder="Address with postcode"></div>' +
-      field("Contact", '<input type="text" class="tpx_name" maxlength="60" placeholder="Name"><input type="text" class="tpx_phone" maxlength="30" placeholder="Phone">' +
-        '<button type="button" class="tpx_job_contact" title="Fill in the contact name and phone number from the job">Job contact</button>') +
+      field("Contact", '<input type="text" class="tpx_name" maxlength="60" placeholder="Name"><input type="text" class="tpx_phone" maxlength="30" placeholder="Phone">') +
+      '<div class="tpx_contact_fill"><button type="button" class="tpx_job_contact" title="Fill in the contact name and phone number from the job">Fill from job contact</button></div>' +
       '</div>';
   }
 
@@ -418,7 +419,7 @@
         var name = pick(jd.NAME) || pick(JOB && JOB.NAME), phone = pick(jd.MOBILE) || pick(jd.TELEPHONE) || pick(JOB && (JOB.MOBILE || JOB.TELEPHONE));
         if (!name && !phone) {
           btn.text("No contact on the job");
-          setTimeout(function () { btn.text("Job contact"); }, 2500);
+          setTimeout(function () { btn.text("Fill from job contact"); }, 2500);
           return false;
         }
         t.side[k].name.val(name.slice(0, 60)); t.side[k].phone.val(phone.slice(0, 30));
