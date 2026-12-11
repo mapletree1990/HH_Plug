@@ -1,6 +1,6 @@
 /*!
  * Transport pricing: Load & tip details for HireHop
- * Version 0.3.3 (our depot comes from HireHop)
+ * Version 0.3.4 (our depot and the job delivery address come from HireHop)
  *
  * Adds a "Load & tip details" section to the Edit labour item popup on a job's
  * supplying list, prices the journey from the haulier's rate sheet
@@ -450,18 +450,21 @@
 
     // Addresses offered in the "Load from" and "Tip at" lists.
     _tpx_places: function () {
-      var jd = this.options.job_data || {}, list = [], dep = depotFor(jd);
+      // The page's own job data, topped up with the job record read once (it carries the delivery address as text).
+      var jd = $.extend({}, JOB, this.options.job_data || {}), list = [], dep = depotFor(jd);
+      $.each(["VENUE", "VENUE_ADDRESS", "DELIVERY_ADDRESS", "COMPANY", "NAME", "ADDRESS"], function (i, f) {
+        if ((!jd[f] || /^\d+$/.test(String(jd[f]))) && JOB && JOB[f]) jd[f] = JOB[f];
+      });
       if (dep) list.push({ label: "Our depot" + (dep.name ? ": " + dep.name : ""), address: dep.address, depot: true });
-      var add = function (label, name, address) {
+      var add = function (label, name, address, job) {
         address = $.trim(String(address == null ? "" : address).replace(/\s*[\r\n]+\s*/g, ", "));
         if (!address || /^\d+$/.test(address)) return;      // blank, or an address book ID
         name = $.trim(String(name == null ? "" : name));
-        list.push({ label: label, address: (name && address.indexOf(name) === -1 ? name + ", " : "") + address });
+        list.push({ label: label, address: (name && address.indexOf(name) === -1 ? name + ", " : "") + address, job: !!job });
       };
-      add("Job delivery address", jd.DELIVER_TO || jd.VENUE, jd.DELIVERY_ADDRESS);
-      add("Job use at address", jd.USE_AT, jd.USE_AT_ADDRESS);
-      add("Job collection address", jd.COLLECTION_FROM, jd.COLLECTION_ADDRESS);
+      // The list is: our depot, the client, the job's delivery / collection address, then "Other address".
       add("Client address", jd.COMPANY || jd.NAME, jd.ADDRESS);
+      add("Job delivery / collection address", jd.DELIVER_TO || jd.VENUE, jd.DELIVERY_ADDRESS || jd.VENUE_ADDRESS, true);
       return list;
     },
 
@@ -481,6 +484,7 @@
       d = d || {};
 
       // Address lists
+      loadJob(this.options.main_id);
       t.places = this._tpx_places();
       var o = "";
       $.each(t.places, function (i, pl) { o += '<option value="' + i + '">' + esc(pl.label) + '</option>'; });
@@ -501,9 +505,10 @@
           $.each(t.places, function (n, pl) { if (pl.address === s.addr) idx = String(n); });
           el.src.val(idx);
         } else {
-          // A new line loads at our depot and tips at the first job address; without one, the address is typed.
-          var hasDepot = t.places.length > 0 && t.places[0].depot, n = k === "load" ? (hasDepot ? 0 : -1) : (hasDepot ? 1 : 0);
-          if (n >= 0 && n < t.places.length) { el.src.val(String(n)); el.addr.val(t.places[n].address); }
+          // A new line loads at our depot and tips at the job's delivery address; without one, the address is typed.
+          var n = -1;
+          $.each(t.places, function (i, pl) { if (n < 0 && (k === "load" ? pl.depot : pl.job)) n = i; });
+          if (n >= 0) { el.src.val(String(n)); el.addr.val(t.places[n].address); }
           else { el.src.val("other"); el.addr.val(""); }
         }
         that._tpx_addr_view(k);
@@ -687,12 +692,25 @@
     return found || (DEPOTS.length === 1 ? DEPOTS[0] : null);
   }
 
+  // The job record, read once a page, for the delivery address.
+  var JOB = null, jobAsked = false;
+  function loadJob(id) {
+    id = parseInt(id, 10);
+    if (jobAsked || !id) return;
+    jobAsked = true;
+    $.ajax({ url: "/api/job_data.php", data: { job: id }, dataType: "json" }).done(function (r) {
+      if (r && typeof r === "object" && !r.error) JOB = r; else log("job record could not be read", r && r.error);
+    }).fail(function (x) { log("job record could not be read", x && x.status); });
+  }
+
   function install() {
     if (root.TPX_TRANSPORT.installed) return true;
     if (!$.custom || typeof $.custom.items === "undefined" || typeof root.user === "undefined") return false;
     $.widget("custom.items", $.custom.items, methods);
     root.TPX_TRANSPORT.installed = true;
     loadDepots();
+    var m = /job\.php/i.test(root.location ? root.location.pathname : "") && /[?&]id=(\d+)/.exec(root.location.search || "");
+    if (m) loadJob(m[1]);
     return true;
   }
   if (!install()) $(function () { install(); });
