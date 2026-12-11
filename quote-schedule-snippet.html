@@ -1,0 +1,92 @@
+<!--
+  Tour schedule block for a HireHop document (quote, confirmation, etc.)
+
+  What it does: reads the Logistics Schedule saved on the job (job custom field
+  tpx_schedule) and prints it as a table: one row per day with the date, what
+  the day is, the venue and how many crew are on. One table per schedule.
+  A job with no schedule prints nothing at all.
+
+  How to use: in HireHop open the document template (Settings > Documents),
+  switch the editor to its source / HTML view, and paste everything below this
+  comment where the schedule should appear. Nothing else needs changing.
+
+  Settings are the four lines marked SETTINGS in the script.
+-->
+<div id="tpxq_schedule" style="display:none">
+  <span id="tpxq_data" name="job:fields:tpx_schedule:value" style="display:none">{{job.fields.tpx_schedule.value}}</span>
+  <div id="tpxq_out"></div>
+</div>
+<style>
+  #tpxq_schedule h3 { margin: 14px 0 4px; font-size: 1.05em; }
+  #tpxq_schedule table { width: 100%; border-collapse: collapse; margin-bottom: 10px; page-break-inside: auto; }
+  #tpxq_schedule tr { page-break-inside: avoid; }
+  #tpxq_schedule th, #tpxq_schedule td { border: 1px solid #ccc; padding: 3px 6px; text-align: left; vertical-align: top; font-size: .92em; }
+  #tpxq_schedule th { background: #f0f0f0; }
+  #tpxq_schedule td.tpxq_n { text-align: center; white-space: nowrap; }
+  #tpxq_schedule td.tpxq_d { white-space: nowrap; }
+  #tpxq_schedule tr.tpxq_quiet td { color: #777; }
+</style>
+<script>
+(function () {
+  // ---------------------------------------------------------------- SETTINGS
+  var TITLE = "Schedule";      // heading above the table(s); a second schedule adds its own name
+  var SHOW_CREW = true;        // a "Crew" column: how many crew are on that day
+  var SHOW_VEHICLES = false;   // a "Vehicles" column: how many vehicles are on that day
+  var SHOW_NOTE = false;       // a "Note" column: the note typed against each day (often internal)
+  // -------------------------------------------------------------------------
+
+  var TYPES = { prep: "Prep", load_in: "Load in", rehearsal: "Rehearsal", show: "Show", load_out: "Load out",
+    travel: "Travel", day_off: "Day off", other: "" };
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function dateAt(iso, add) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || "");
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + add)) : null;
+  }
+  function label(d) { return DAYS[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(); }
+
+  function build() {
+    var wrap = document.getElementById("tpxq_schedule"), src = document.getElementById("tpxq_data"), out = document.getElementById("tpxq_out");
+    if (!wrap || !src || !out) return;
+    var text = (src.textContent || src.innerText || "").replace(/^\s+|\s+$/g, ""), plan;
+    if (!text || text.indexOf("{{") === 0) return;                 // no schedule on this job
+    try { plan = JSON.parse(text); } catch (e) { return; }
+    if (!plan || plan.v !== 1 || !plan.tracks || !plan.tracks.length) return;
+
+    var kind = {}, i;
+    for (i = 0; i < (plan.rates || []).length; i++) kind[plan.rates[i].id] = plan.rates[i].kind;
+
+    var html = "", shown = 0;
+    for (var t = 0; t < plan.tracks.length; t++) {
+      var tr = plan.tracks[t], first = dateAt(tr.start, 0), last = dateAt(tr.end, 0);
+      if (!first || !last || last < first) continue;
+      var n = Math.min(400, Math.round((last - first) / 86400000) + 1), rows = "";
+      for (var d = 0; d < n; d++) {
+        var day = (tr.days || [])[d] || [], crew = 0, veh = 0;
+        for (var c = 0; c < (tr.cols || []).length; c++) {
+          var ch = String(tr.cols[c].cells || "").charAt(d);
+          if (ch && ch !== ".") { if (kind[tr.cols[c].rate] === "vehicle") veh++; else crew++; }
+        }
+        var type = TYPES[day[0]] == null ? "" : TYPES[day[0]];
+        rows += '<tr' + (day[0] === "day_off" ? ' class="tpxq_quiet"' : "") + '><td class="tpxq_d">' + label(dateAt(tr.start, d)) + "</td><td>" + esc(type) +
+          "</td><td>" + esc(day[1] || "") + "</td>" +
+          (SHOW_NOTE ? "<td>" + esc(day[2] || "") + "</td>" : "") +
+          (SHOW_CREW ? '<td class="tpxq_n">' + (crew || "") + "</td>" : "") +
+          (SHOW_VEHICLES ? '<td class="tpxq_n">' + (veh || "") + "</td>" : "") + "</tr>";
+      }
+      html += "<h3>" + esc(TITLE) + (plan.tracks.length > 1 ? ": " + esc(tr.name || "") : "") + "</h3>" +
+        "<table><thead><tr><th>Date</th><th>Day</th><th>Venue</th>" + (SHOW_NOTE ? "<th>Note</th>" : "") +
+        (SHOW_CREW ? "<th>Crew</th>" : "") + (SHOW_VEHICLES ? "<th>Vehicles</th>" : "") + "</tr></thead><tbody>" + rows + "</tbody></table>";
+      shown++;
+    }
+    if (!shown) return;
+    out.innerHTML = html;
+    wrap.style.display = "";
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
+})();
+</script>
