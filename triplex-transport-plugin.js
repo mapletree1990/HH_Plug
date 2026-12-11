@@ -1,6 +1,6 @@
 /*!
  * Transport pricing: Load & tip details for HireHop
- * Version 0.3.6 (job contact button)
+ * Version 0.3.7 (date pickers open on the job dates)
  *
  * Adds a "Load & tip details" section to the Edit labour item popup on a job's
  * supplying list, prices the journey from the haulier's rate sheet
@@ -375,7 +375,16 @@
         t.side[k] = { date: box.find(".tpx_date"), time: box.find(".tpx_time"), src: box.find(".tpx_src"),
           addr: box.find(".tpx_addr"), name: box.find(".tpx_name"), phone: box.find(".tpx_phone"),
           show: box.find(".tpx_date_show"), addrText: box.find(".tpx_addr_text"), addrWrap: box.find(".tpx_addr_wrap") };
-        if (t.pick) t.side[k].show.datepicker({ dateFormat: "D, d MM yy", altField: t.side[k].date, altFormat: "yy-mm-dd" });
+        if (t.pick) t.side[k].show.datepicker({ dateFormat: "D, d MM yy", altField: t.side[k].date, altFormat: "yy-mm-dd",
+          // An empty date opens on the job's dispatch date; the tip opens on the load date once there is one.
+          beforeShow: function () {
+            var jd = $.extend({}, JOB, that.options.job_data || {}), day = function (v) {
+              var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(v == null ? "" : v));
+              return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+            };
+            var start = (k === "tip" && day(t.side.load.date.val())) || day(jd.JOB_DATE) || day(jd.OUT_DATE);
+            return start ? { defaultDate: start } : {};
+          } });
       });
       t.manual = { ooh: false, hold: false };
       t.places = [];
