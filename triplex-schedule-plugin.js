@@ -1,6 +1,6 @@
 /*!
  * Crew and transport schedule for HireHop
- * Version 0.5.4 (the matrix, the rates grid, and writing the lines to a job's supplying list)
+ * Version 0.5.5 (the matrix, the rates grid, and writing the lines to a job's supplying list)
  *
  * Adds a "Logistics Schedule" button beside New / Edit / Delete / Refresh / Menu on a HireHop
  * job page. The plan is days down the side and the crew and vehicles needed across
@@ -27,7 +27,7 @@
 
   // ------------------------------------------------------------------ SETTINGS
   var CFG = {
-    version: "0.5.4",
+    version: "0.5.5",
     // Where a plan is kept. "browser" = this browser only (safe: HireHop is never
     // written to). "hirehop" = one custom field on the project or job. A browser
     // that has passed the storage check (Checks button) uses "hirehop" by itself.
@@ -244,6 +244,39 @@
    * the tour is: a date with no year is taken as the first such date from two months before it, and the year
    * rolls over when the months run from December into January.
    */
+  // What is left of a pasted line once the date is out, split into the place and the rest.
+  // "Show 1, Barrowland Ballroom, Glasgow" gives venue "Barrowland Ballroom, Glasgow" and note "Show 1";
+  // "Rehearsal (London)" gives venue "London"; "Manchester (show 1)" gives venue "Manchester", note "show 1";
+  // "Day off, Leeds" gives venue "Leeds"; "Day off / travel to Glasgow" is all note.
+  // A piece that starts with what the day is (show, prep, travel, doors...) or holds a time is not a place.
+  var LABEL = /^(the\s+)?(show|gig|concert|tour|prep|rehears\w*|production\s+(rehears\w*|days?)|tech\s+(days?|rehears\w*)|day[\s-]?off|rest\s+day|free\s+day|travel\w*|fly\w*|flights?|ferry|drive\s+day|transit|(kit\s+)?returns?|load[\s-]?(in|out)|get[\s-]?(in|out)|fit[\s-]?up|build|de-?rig|de-?prep|strike|doors|(full\s+)?run[\s-]?through|sound\s?check|tbc|tba)\b/i;
+  var PLAIN = /^(prep|rehearsals?|shows?|day[\s-]?off|travel|load[\s-]?in|load[\s-]?out)$/i;
+  function splitPlace(rest) {
+    var isLabel = function (x) { return LABEL.test(x) || /\b\d{1,2}[.:]\d{2}\b/.test(x); };
+    var labels = [], places = [], inBrackets = [], extra = [];
+    var main = String(rest || "").replace(/\(([^()]*)\)/g, function (m, x) { if (x.trim()) inBrackets.push(x.trim()); return " "; });
+    main.split(/\s*[,;]\s*|\s+[-–—]\s+|:\s+/).forEach(function (seg) {
+      seg = seg.replace(/^\s+|\s+$/g, "");
+      if (!seg) return;
+      var m;
+      if (LABEL.test(seg)) {
+        // "Prep at warehouse": the place follows "at".
+        m = /^(.+?)\s+(?:at|@)\s+(.+)$/i.exec(seg);
+        if (m && !isLabel(m[2])) { labels.push(m[1]); places.push(m[2]); } else labels.push(seg);
+      } else {
+        // "Birmingham doors 7.30": the place stops where the times start.
+        m = /^(.+?)\s+((?:doors|curfew|sound\s?check|load[\s-]?in|load[\s-]?out)\b.*|\d{1,2}[.:]\d{2}\b.*)$/i.exec(seg);
+        if (m) { places.push(m[1]); labels.push(m[2]); } else places.push(seg);
+      }
+    });
+    inBrackets.forEach(function (x) {
+      if (!isLabel(x) && !places.length && labels.length) places.push(x); else extra.push(x);
+    });
+    var said = labels.filter(function (x) { return !PLAIN.test(x); }).join(", ");
+    var note = said ? said + (extra.length ? " (" + extra.join("; ") + ")" : "") : extra.join("; ");
+    return { venue: places.join(", "), note: note };
+  }
+
   function parseSchedule(text, hint) {
     var byDate = {}, skipped = 0, year = 0, last = "", from = isIso(hint) ? addDays(hint, -60) : "1970-01-01";
     function iso(y, m, d) { var s = y + "-" + ("0" + m).slice(-2) + "-" + ("0" + d).slice(-2); return isIso(s) ? s : ""; }
@@ -278,12 +311,7 @@
         .replace(/[\t|]+/g, " - ").replace(/\s+/g, " ").replace(/^[\s\-–—:;,.*•>]+|[\s\-–—:;,]+$/g, "").replace(/(\s-\s)+/g, " - ");
       var type = rest ? "show" : "other";
       TYPE_WORDS.forEach(function (w) { if ((type === "show" || type === "other") && w[1].test(rest)) type = w[0]; });
-      var bare = type === "travel" || type === "day_off", venue = bare ? "" : rest, note = bare ? rest : "";
-      if (type !== "show" && type !== "other") {
-        // "Prep" alone names no place; "Rehearsal (London)" names it in the brackets.
-        var par = /^([^()]+?)\s*\(([^()]+)\)$/.exec(rest), words = (par ? par[1] : rest).trim().split(/\s+/).length;
-        if (words <= 2) { venue = par ? par[2].trim() : ""; note = bare ? rest : ""; if (!par && !bare) note = ""; }
-      }
+      var place = splitPlace(rest), venue = place.venue, note = place.note;
       dates.forEach(function (d) {
         if (byDate[d]) { if (rest) byDate[d].note = (byDate[d].note ? byDate[d].note + "; " : "") + rest.slice(0, 120); return; }
         byDate[d] = { date: d, t: type, venue: venue.slice(0, 80), note: note.slice(0, 120) };

@@ -159,17 +159,18 @@ test("a pasted tour schedule is read into days: mixed date styles, runs of days,
     "", "Any questions call the office"
   ].join("\n"), "2027-01-10");
   assert.deepEqual(out.days.map((x) => [x.date, x.t, x.venue]), [
-    ["2027-02-01", "prep", "Prep at warehouse"], ["2027-02-02", "travel", ""], ["2027-02-03", "show", "O2 Arena, London - Doors 19.30"],
+    ["2027-02-01", "prep", "warehouse"], ["2027-02-02", "travel", ""], ["2027-02-03", "show", "O2 Arena, London"],
     ["2027-02-04", "show", "Manchester AO Arena"], ["2027-02-05", "show", "Manchester AO Arena"], ["2027-02-06", "day_off", ""],
     ["2027-02-07", "show", "Glasgow Hydro"], ["2027-02-08", "show", "Glasgow Hydro"], ["2027-02-09", "load_out", ""]]);
   assert.equal(out.skipped, 2);
   assert.equal(out.days[1].note, "Travel to London");
+  assert.equal(out.days[2].note, "Doors 19.30");
 });
 
 test("a pasted schedule with no years rolls over from December into January, and a time is not a date", () => {
   const out = calc.parseSchedule("30 Dec Birmingham doors 7.30\n31 Dec Birmingham\n2 Jan Cardiff\n3/1 Bristol", "2026-12-11");
   assert.deepEqual(out.days.map((x) => x.date), ["2026-12-30", "2026-12-31", "2027-01-02", "2027-01-03"]);
-  assert.equal(out.days[0].venue, "Birmingham doors 7.30");
+  assert.deepEqual([out.days[0].venue, out.days[0].note], ["Birmingham", "doors 7.30"]);
 });
 
 test("a short tour outline as it comes in an email: days joined by &, a run with ordinals, a place in brackets", () => {
@@ -182,9 +183,9 @@ test("a short tour outline as it comes in an email: days joined by &, a run with
   assert.deepEqual(at(4), ["prep", "", ""]);
   assert.deepEqual(at(5), ["prep", "", ""]);
   assert.deepEqual(at(7), ["rehearsal", "London", ""]);
-  assert.deepEqual(at(8), ["show", "Manchester (show 1)", ""]);
-  assert.deepEqual(at(9), ["show", "Tour (UK and EU)", ""]);
-  assert.deepEqual(at(17), ["show", "Tour (UK and EU)", ""]);
+  assert.deepEqual(at(8), ["show", "Manchester", "show 1"]);
+  assert.deepEqual(at(9), ["show", "UK and EU", "Tour"]);
+  assert.deepEqual(at(17), ["show", "UK and EU", "Tour"]);
   assert.deepEqual(at(18), ["travel", "", "Returns"]);
   const list = calc.parseSchedule("1, 2 and 4 May Leeds\n6 May & 8 May Hull", "2027-01-01").days.map((x) => x.date.slice(5) + " " + x.venue);
   assert.deepEqual(list, ["05-01 Leeds", "05-02 Leeds", "05-04 Leeds", "05-06 Hull", "05-08 Hull"]);
@@ -195,4 +196,17 @@ test("roles sort by trade, then grade, with crew chiefs first", () => {
     "Audio Crew Chief", "Audio Standard PA System Technician", "Audio FOH Console Operator"];
   assert.deepEqual(names.slice().sort(calc.byRole), ["Audio Crew Chief", "Audio FOH Console Operator", "Audio MON Console Operator",
     "Audio Senior PA System Technician", "Audio Standard PA System Technician", "Audio Senior RF Technician", "Audio Standard RF Technician"]);
+});
+
+test("a pasted line is split into the place and the rest", () => {
+  const out = calc.parseSchedule([
+    "1 Mar - Prep day 1, warehouse", "3 Mar - Prep day 3, load out to rehearsals (truck departs 16:00)",
+    "4 Mar - Production rehearsals, LH2 Studios, London (load in from 10:00)", "7 Mar - Day off / travel to Glasgow",
+    "8 Mar - Show 1, Barrowland Ballroom, Glasgow", "10 Mar - Day off, Leeds", "21 Mar - Kit returns and de-prep", "22 Mar - Production Park, Wakefield"
+  ].join("\n"), "2027-03-01");
+  assert.deepEqual(out.days.map((x) => [x.t, x.venue, x.note]), [
+    ["prep", "warehouse", "Prep day 1"], ["load_out", "", "Prep day 3, load out to rehearsals (truck departs 16:00)"],
+    ["load_in", "LH2 Studios, London", "Production rehearsals (load in from 10:00)"], ["travel", "", "Day off / travel to Glasgow"],
+    ["show", "Barrowland Ballroom, Glasgow", "Show 1"], ["day_off", "Leeds", ""], ["travel", "", "Kit returns and de-prep"],
+    ["show", "Production Park, Wakefield", ""]]);
 });
