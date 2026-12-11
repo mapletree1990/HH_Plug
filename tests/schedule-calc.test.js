@@ -9,9 +9,9 @@ const CHIEF = { rate: 2, kind: "crew", name: "Audio Crew Chief", trackId: 0, tra
 const ARTIC = { rate: 3, kind: "vehicle", name: "Artic", trackId: 0, track: null };
 const CLIENT = { rate: 4, kind: "vehicle", name: "Client Transport", trackId: 0, track: null };
 const RATES = {
-  1: { standard: 35000, travel: 17500, day_off: null },           // a technician: days off are not charged
-  2: { standard: 47500, travel: 23750, day_off: 10000 },
-  3: { tour: 450000 },
+  1: { standard: 20000, travel: 10000, day_off: null },           // a technician: days off are not charged
+  2: { standard: 30000, travel: 15000, day_off: 10000 },
+  3: { tour: 100000 },
   4: {}                                                           // the client's own transport has no rate
 };
 const d = (n) => "2027-03-" + String(n).padStart(2, "0");
@@ -30,12 +30,12 @@ test("a role is one line per rate type, counted in person-days", () => {
   paint(cells, 1, "day_off", 6);
   const { rows, uncharged } = calc.rowsFor(positions, cells, RATES);
   assert.deepEqual(rows.map((r) => [r.key, r.qty, r.unit, r.start, r.end, r.detail]), [
-    ["crew:0:1:standard", 10, 35000, d(1), d(5), "3 people: 2 × 4 days, 1 × 2 days"],
-    ["crew:0:1:travel", 3, 17500, d(4), d(4), "3 people × 1 day"]
+    ["crew:0:1:standard", 10, 20000, d(1), d(5), "3 people: 2 × 4 days, 1 × 2 days"],
+    ["crew:0:1:travel", 3, 10000, d(4), d(4), "3 people × 1 day"]
   ]);
   assert.equal(rows[0].description, "Audio Technician");
   assert.equal(rows[1].description, "Audio Technician: travel days");
-  assert.equal(rows[0].total, 10 * 35000);
+  assert.equal(rows[0].total, 10 * 20000);
   assert.equal(uncharged, 1);                                      // the technician's day off
   const one = calc.rowsFor(positions.slice(0, 1), paint({}, 1, "standard", 1, 2), RATES);
   assert.equal(one.rows[0].detail, "1 person × 2 days");
@@ -47,7 +47,7 @@ test("a vehicle is one line per type for the tour, and an unrated one makes none
   paint(cells, 4, "on", 2);
   const { rows, uncharged } = calc.rowsFor(positions, cells, RATES);
   assert.deepEqual(rows.map((r) => [r.key, r.qty, r.unit, r.start, r.end, r.detail]), [
-    ["vehicle:0:3", 2, 450000, d(1), d(9), "2 vehicles for the tour"]      // the third artic's column is empty
+    ["vehicle:0:3", 2, 100000, d(1), d(9), "2 vehicles for the tour"]      // the third artic's column is empty
   ]);
   assert.equal(uncharged, 1);
 });
@@ -64,9 +64,9 @@ test("every line starts its detail with the schedule's name, and each schedule m
 test("a column's charge counts days, and a tour once", () => {
   const cells = {};
   paint(cells, 1, "standard", 1, 2); paint(cells, 1, "travel", 3); paint(cells, 1, "day_off", 4); paint(cells, 2, "on", 1, 2, 3);
-  assert.deepEqual(calc.positionCharge(pos(1, TECH), cells, RATES), { charged: 3, uncharged: 1, total: 35000 * 2 + 17500 });
-  assert.deepEqual(calc.positionCharge(pos(1, CHIEF), cells, RATES), { charged: 4, uncharged: 0, total: 47500 * 2 + 23750 + 10000 });
-  assert.deepEqual(calc.positionCharge(pos(2, ARTIC), cells, RATES), { charged: 3, uncharged: 0, total: 450000 });
+  assert.deepEqual(calc.positionCharge(pos(1, TECH), cells, RATES), { charged: 3, uncharged: 1, total: 20000 * 2 + 10000 });
+  assert.deepEqual(calc.positionCharge(pos(1, CHIEF), cells, RATES), { charged: 4, uncharged: 0, total: 30000 * 2 + 15000 + 10000 });
+  assert.deepEqual(calc.positionCharge(pos(2, ARTIC), cells, RATES), { charged: 3, uncharged: 0, total: 100000 });
   assert.deepEqual(calc.positionCharge(pos(2, CLIENT), cells, RATES), { charged: 0, uncharged: 3, total: 0 });
   assert.deepEqual(calc.positionCharge(pos(9, ARTIC), cells, RATES), { charged: 0, uncharged: 0, total: 0 });
 });
@@ -78,7 +78,7 @@ test("diff adds, changes, keeps and removes, and leaves a changed price alone un
   const existing = {
     "crew:0:1:standard": { key: "crew:0:1:standard", detail: "1 person × 2 days", qty: 2, unit: 30000, start: d(1), end: d(2) },   // a day short, discounted by hand
     "crew:0:2:standard": { key: "crew:0:2:standard", detail: "1 person × 2 days", qty: 2, unit: 40000, start: d(1), end: d(2) },   // right, but its price was changed
-    "crew:0:1:travel": { key: "crew:0:1:travel", detail: "1 person × 1 day", qty: 1, unit: 17500, start: d(4), end: d(4) }         // no longer needed
+    "crew:0:1:travel": { key: "crew:0:1:travel", detail: "1 person × 1 day", qty: 1, unit: 10000, start: d(4), end: d(4) }         // no longer needed
   };
   const said = (list) => list.map((c) => [c.action, c.key]);
   assert.deepEqual(said(calc.diff(rows, existing)), [["change", "crew:0:1:standard"], ["same", "crew:0:2:standard"], ["remove", "crew:0:1:travel"]]);
@@ -113,9 +113,9 @@ test("a plan survives being stored and read back, and its charge view turns crew
 
   const view = calc.chargeView(back, back.tracks[0]), { rows, uncharged } = calc.rowsFor(view.positions, view.cells, view.rates);
   assert.deepEqual(rows.map((r) => [r.description, r.detail, r.qty, r.unit]), [
-    ["Audio Technician", "Main tour: 2 people: 1 × 2 days, 1 × 1 day", 3, 35000],
-    ["Audio Technician: travel days", "Main tour: 1 person × 1 day", 1, 17500],
-    ["Artic", "Main tour: 1 vehicle for the tour", 1, 450000]]);
+    ["Audio Technician", "Main tour: 2 people: 1 × 2 days, 1 × 1 day", 3, 20000],
+    ["Audio Technician: travel days", "Main tour: 1 person × 1 day", 1, 10000],
+    ["Artic", "Main tour: 1 vehicle for the tour", 1, 100000]]);
   assert.equal(uncharged, 1);                                      // the day off has no rate
 });
 

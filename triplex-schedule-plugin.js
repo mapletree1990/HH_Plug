@@ -1,6 +1,6 @@
 /*!
  * Crew and transport schedule for HireHop
- * Version 0.5.1 (the matrix, the rates grid, and writing the lines to a job's supplying list)
+ * Version 0.5.2 (the matrix, the rates grid, and writing the lines to a job's supplying list)
  *
  * Adds a "Logistics Schedule" button beside New / Edit / Delete / Refresh / Menu on a HireHop
  * job page. The plan is days down the side and the crew and vehicles needed across
@@ -27,7 +27,7 @@
 
   // ------------------------------------------------------------------ SETTINGS
   var CFG = {
-    version: "0.5.1",
+    version: "0.5.2",
     // Where a plan is kept. "browser" = this browser only (safe: HireHop is never
     // written to). "hirehop" = one custom field on the project or job. A browser
     // that has passed the storage check (Checks button) uses "hirehop" by itself.
@@ -48,10 +48,10 @@
   // each plan takes a copy, and the copy is edited on the Rates screen.
   // A blank price means "not charged".
   var DEFAULT_RATES = [
-    { kind: "crew",    name: "Audio Crew Chief",        prices: { standard: 47500, travel: 23750 } },
-    { kind: "crew",    name: "Audio Senior Technician", prices: { standard: 45000, travel: 22500 } },
-    { kind: "crew",    name: "Audio Technician",        prices: { standard: 35000, travel: 17500 } },
-    { kind: "vehicle", name: "Artic",                   prices: { tour: 450000 } },
+    { kind: "crew",    name: "Audio Crew Chief",        prices: { standard: 30000, travel: 15000 } },
+    { kind: "crew",    name: "Audio Senior Technician", prices: { standard: 25000, travel: 12500 } },
+    { kind: "crew",    name: "Audio Technician",        prices: { standard: 20000, travel: 10000 } },
+    { kind: "vehicle", name: "Artic",                   prices: { tour: 100000 } },
     { kind: "vehicle", name: "Client transport",        prices: {} }
   ];
 
@@ -60,7 +60,7 @@
   var VEHICLE_VALUES = [["on", "On tour", "On"], ["load", "Load", "Ld"], ["drive", "Drive", "Dr"], ["tip", "Tip", "Tip"], ["held", "Held", "Hd"]];
 
   // =================================================================== CALC
-  // Pure functions: no page, no clock, no HireHop. Ported from schedule_calc.py.
+  // Pure functions: no page, no clock, no HireHop.
   var CREW_RATES = ["standard", "travel", "day_off"];
   var RATE_LABEL = { standard: "working days", travel: "travel days", day_off: "days off", tour: "tour" };
 
