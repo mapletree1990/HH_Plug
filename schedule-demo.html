@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Demo job (not HireHop)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{font:14px/1.5 Arial,Helvetica,sans-serif;margin:40px;max-width:760px}
+table{border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px solid #ddd;padding:4px 14px 4px 0;text-align:left}</style>
+</head>
+<body>
+<h1>Schedule: demo page</h1>
+<p>This page is not HireHop. It loads the schedule plugin by itself, with a made-up job and a pretend supplying list
+(the table below), so the whole flow can be tried: set up a schedule, press
+<b>Supplying list</b>, then <b>Update the supplying list</b>. The plan is kept in this browser only and nothing is sent anywhere.</p>
+<p>Press <b>Logistics Schedule</b>, bottom left.</p>
+<h3>Pretend supplying list</h3>
+<table id="fake"></table>
+<script>
+  // Stands in for the HireHop job page the plugin would be on.
+  window.TPX_SCHEDULE_CONTEXT = { type: "job", id: 999999 };
+  (function () {
+    var lines = [{ node: "e1", listId: 0, qty: 1, unit: 12000, total: 12000, key: "", title: "Catering (added by hand)" }], next = 2;
+    var items = [{ id: 11, name: "Audio Crew Chief", prices: "[500,500,500]", cat: "Crew" }, { id: 12, name: "Audio Senior Technician", prices: "[450,450,450]", cat: "Crew" }, { id: 13, name: "Audio Technician", prices: "[375,375,375]", cat: "Crew" }, { id: 21, name: "Artic truck", prices: "[0,0,0]", cat: "Transport" }];
+    function draw() {
+      document.getElementById("fake").innerHTML = "<tr><th>Line</th><th>Qty</th><th>Each</th><th>Total</th><th>Schedule key</th></tr>" + lines.map(function (l) {
+        return "<tr><td>" + l.title + "</td><td>" + l.qty + "</td><td>£" + l.unit / 100 + "</td><td>£" + l.total / 100 + "</td><td>" + l.key + "</td></tr>"; }).join("");
+    }
+    function later(v) { return new Promise(function (r) { setTimeout(function () { draw(); r(v); }, 60); }); }
+    function find(node) { return lines.filter(function (l) { return l.node === node; })[0]; }
+    window.TPX_SCHEDULE_FAKE = {
+      readOnly: false, group: 0,
+      lines: function () { return lines.map(function (l) { return Object.assign({}, l); }); },
+      refresh: function () { return later(); },
+      add: function (id, qty) {
+        var item = items.filter(function (i) { return i.id === id; })[0], l = { node: "e" + next++, listId: id, qty: qty, unit: 10000, total: 10000 * qty, key: "", title: item ? item.name : "Item " + id };
+        lines.push(l); return later(l.node);
+      },
+      set: function (node, v) {
+        var l = find(node);
+        if (v.unit !== null) { l.unit = v.unit; l.total = v.unit * v.qty; } else l.total = Math.round(l.total / l.qty * v.qty);
+        l.qty = v.qty; l.key = v.key; l.start = v.start; l.end = v.end; l.memo = v.memo; return later();
+      },
+      remove: function (ids) { lines = lines.filter(function (l) { return ids.indexOf(l.node) === -1; }); return later(); },
+      labour: function () { return later(items); }
+    };
+    window.FAKE_LINES = function () { return lines; };
+    draw();
+  })();
+</script>
+<script src="triplex-schedule-plugin.js"></script>
+</body>
+</html>
