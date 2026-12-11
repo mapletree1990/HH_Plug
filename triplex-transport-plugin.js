@@ -1,6 +1,6 @@
 /*!
  * Transport pricing: Load & tip details for HireHop
- * Version 0.3.8 (fill from job contact on its own line)
+ * Version 0.3.9 (empty date picker jumps to the job month every time)
  *
  * Adds a "Load & tip details" section to the Edit labour item popup on a job's
  * supplying list, prices the journey from the haulier's rate sheet
@@ -378,7 +378,10 @@
           show: box.find(".tpx_date_show"), addrText: box.find(".tpx_addr_text"), addrWrap: box.find(".tpx_addr_wrap") };
         if (t.pick) t.side[k].show.datepicker({ dateFormat: "D, d MM yy", altField: t.side[k].date, altFormat: "yy-mm-dd",
           // An empty date opens on the job's dispatch date; the tip opens on the load date once there is one.
-          beforeShow: function () {
+          beforeShow: function (input, inst) {
+            // The calendar only re-reads an empty box when it thinks the text changed, so it is told it did;
+            // otherwise it opens on whatever month it showed last time.
+            if (inst && !$.trim(input.value)) inst.lastVal = null;
             var jd = $.extend({}, JOB, that.options.job_data || {}), day = function (v) {
               var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(v == null ? "" : v));
               return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
